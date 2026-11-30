@@ -11,8 +11,6 @@ using Aster.Core.Extensions;
 using Aster.Core.Models;
 using Aster.Core.Models.FileInformation;
 using Aster.Core.Services.Dialogs;
-using Aster.Core.Services.FileOperations;
-using Aster.Core.Services.FileOperations.Undoable;
 using Aster.Core.Views;
 
 namespace Aster.Core.ViewModels;

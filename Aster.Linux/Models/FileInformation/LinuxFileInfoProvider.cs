@@ -5,7 +5,6 @@ using System.IO;
 using System.Text.Json;
 using Aster.Core.Models;
 using Aster.Core.Models.FileInformation;
-using Aster.Core.Services.Shell;
 
 namespace Aster.Linux.Models.FileInformation;
 

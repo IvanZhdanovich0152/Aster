@@ -15,17 +15,6 @@ using Avalonia.Threading;
 
 namespace Aster.Core;
 
-public interface IPlatformBootstrap
-{
-    public MainWindowViewModel GetViewModel(
-        string initialDir,
-        MainWindow mainWindow,
-        Action<AppThemeMode> setThemeMode
-    );
-    
-    public IDefaultSettingsProvider GetDefaultSettingsProvider();
-}
-
 public class App : Application
 {
     private static int _exceptionDialogOpen;

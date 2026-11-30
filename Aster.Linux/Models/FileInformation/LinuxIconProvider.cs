@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using Aster.Core.Models;
 using Aster.Core.Models.FileInformation;
-using Aster.Core.Services.Shell;
 
 namespace Aster.Linux.Models.FileInformation;
 

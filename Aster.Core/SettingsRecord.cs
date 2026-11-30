@@ -6,11 +6,6 @@ using System.Text.Json.Serialization;
 
 namespace Aster.Core;
 
-public interface IDefaultSettingsProvider
-{
-    public void PopulateDefaults(SettingsRecord settingsRecord);
-}
-
 [
     JsonObjectCreationHandling(JsonObjectCreationHandling.Populate),
     SuppressMessage("ReSharper", "InconsistentNaming", Justification = "Json naming convention"),

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Aster.Core.Models;
-using Aster.Core.Services.Shell;
 
 namespace Aster.Linux.Models.FileInformation;
 

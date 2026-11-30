@@ -4,13 +4,8 @@ using Avalonia;
 using Avalonia.Input.Platform;
 using Aster.Core;
 using Aster.Core.Models;
-using Aster.Core.Services.Dialogs;
-using Aster.Core.Services.FileOperations;
 using Aster.Core.ViewModels;
 using Aster.Core.Views;
-using Aster.Windows.Models;
-using Aster.Windows.Services.FileOperations;
-using Aster.Windows.Services.Shell;
 using ReactiveUI.Avalonia;
 
 namespace Aster.Windows;

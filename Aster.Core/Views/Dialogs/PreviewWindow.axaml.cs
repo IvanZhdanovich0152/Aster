@@ -6,7 +6,6 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Aster.Core.Services.Dialogs;
-using Aster.Core.Services.FileOperations;
 using Aster.Core.ViewModels;
 
 namespace Aster.Core.Views.Dialogs;

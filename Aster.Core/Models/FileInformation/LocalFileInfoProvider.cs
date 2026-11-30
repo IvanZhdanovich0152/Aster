@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Aster.Core.Extensions;
+using Aster.Core.Interfaces.FileInformation;
 
 namespace Aster.Core.Models.FileInformation;
 
