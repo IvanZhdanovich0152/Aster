@@ -2,6 +2,7 @@ using System;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Aster.Core.Views.Helpers;
 
 namespace Aster.Core.Views.Dialogs;
 
@@ -18,7 +19,11 @@ public partial class ConfirmationDialogWindow : Window
     /// <summary>
     /// Initializes the confirmation dialog window and loads its XAML components.
     /// </summary>
-    public ConfirmationDialogWindow() => InitializeComponent();
+    public ConfirmationDialogWindow()
+    {
+        InitializeComponent();
+        ButtonClickLogger.Attach(this);
+    }
 
     protected override void OnOpened(EventArgs e)
     {

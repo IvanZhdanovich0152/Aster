@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Aster.Core.Models;
 
 namespace Aster.Core;
 
@@ -53,6 +54,7 @@ public record SettingsRecord
     public int automaticRefreshInterval { get; set; } = 3000;
     public int synchronizerPollingInterval { get; set; } = 3000;
     public List<string> quickAccess { get; set; } = new();
+    public Dictionary<string, string> hotkeys { get; set; } = HotkeyCatalog.CreateDefaultBindings();
     public bool syncHiddenFiles { get; set; } = false;
 
     static SettingsRecord()

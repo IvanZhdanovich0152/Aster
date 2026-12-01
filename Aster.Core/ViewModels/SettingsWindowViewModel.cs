@@ -1,10 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Avalonia.Input;
 using ReactiveUI;
+using Aster.Core.Models;
 
 namespace Aster.Core.ViewModels;
 
@@ -16,6 +19,23 @@ public sealed class SettingsWindowViewModel : ReactiveObject
 
     public bool IsWindows { get; } = OperatingSystem.IsWindows();
 
+    public ObservableCollection<HotkeySettingViewModel> Hotkeys { get; } = [];
+
+    public string HotkeyStatusMessage
+    {
+        get => _hotkeyStatusMessage;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref _hotkeyStatusMessage, value);
+            this.RaisePropertyChanged(nameof(HasHotkeyStatusMessage));
+        }
+    }
+    private string _hotkeyStatusMessage = string.Empty;
+
+    public bool HasHotkeyStatusMessage => !string.IsNullOrEmpty(HotkeyStatusMessage);
+
+    private HotkeySettingViewModel? _capturingHotkey;
+
     public string NewImageName
     {
         get => _newImageName;
@@ -25,7 +45,7 @@ public sealed class SettingsWindowViewModel : ReactiveObject
                 SanitizeInput(value, InvalidFileNameChars)
             );
     }
-    private string _newImageName;
+    private string _newImageName = string.Empty;
 
     public string NewTextFileName
     {
@@ -36,7 +56,7 @@ public sealed class SettingsWindowViewModel : ReactiveObject
                 SanitizeInput(value, InvalidFileNameChars)
             );
     }
-    private string _newTextFileName;
+    private string _newTextFileName = string.Empty;
 
     public string NewFileName
     {
@@ -44,7 +64,7 @@ public sealed class SettingsWindowViewModel : ReactiveObject
         set =>
             this.RaiseAndSetIfChanged(ref _newFileName, SanitizeInput(value, InvalidFileNameChars));
     }
-    private string _newFileName;
+    private string _newFileName = string.Empty;
 
     public string NewDirectoryName
     {
@@ -55,35 +75,35 @@ public sealed class SettingsWindowViewModel : ReactiveObject
                 SanitizeInput(value, InvalidFileNameChars)
             );
     }
-    private string _newDirectoryName;
+    private string _newDirectoryName = string.Empty;
 
     public string NotepadApp
     {
         get => _notepadApp;
         set => this.RaiseAndSetIfChanged(ref _notepadApp, SanitizeInput(value, InvalidPathChars));
     }
-    private string _notepadApp;
+    private string _notepadApp = string.Empty;
 
     public string NotepadAppArgs
     {
         get => _notepadAppArgs;
         set => this.RaiseAndSetIfChanged(ref _notepadAppArgs, value);
     }
-    private string _notepadAppArgs;
+    private string _notepadAppArgs = string.Empty;
 
     public string Terminal
     {
         get => _terminal;
         set => this.RaiseAndSetIfChanged(ref _terminal, SanitizeInput(value, InvalidPathChars));
     }
-    private string _terminal;
+    private string _terminal = string.Empty;
 
     public string TerminalArgs
     {
         get => _terminalArgs;
         set => this.RaiseAndSetIfChanged(ref _terminalArgs, value);
     }
-    private string _terminalArgs;
+    private string _terminalArgs = string.Empty;
 
     public bool OpenInLastLocation
     {
@@ -97,19 +117,19 @@ public sealed class SettingsWindowViewModel : ReactiveObject
         get => _openIn;
         set => this.RaiseAndSetIfChanged(ref _openIn, SanitizeInput(value, InvalidPathChars));
     }
-    private string _openIn;
+    private string _openIn = string.Empty;
 
     public string ThemeMode { get; set; } = nameof(AppThemeMode.System);
 
     public IEnumerable<string> ThemeModeOptions { get; } =
         Enum.GetNames<AppThemeMode>();
 
-    public string DisplayMode { get; set; }
+    public string DisplayMode { get; set; } = nameof(global::Aster.Core.DisplayMode.ListView);
 
     public IEnumerable<string> DisplayModeOptions { get; } =
         Enum.GetValues<DisplayMode>().Select(option => option.ToString());
 
-    public string DefaultSort { get; set; }
+    public string DefaultSort { get; set; } = nameof(global::Aster.Core.SortBy.Name);
 
     public IEnumerable<string> SortOptions { get; } =
         Enum.GetValues<SortBy>().Select(option => option.ToString());
@@ -181,6 +201,18 @@ public sealed class SettingsWindowViewModel : ReactiveObject
         AutomaticRefresh = settings.automaticRefresh;
         AutomaticRefreshInterval = settings.automaticRefreshInterval;
         SynchronizerPollingInterval = settings.synchronizerPollingInterval;
+
+        _capturingHotkey = null;
+        HotkeyStatusMessage = string.Empty;
+        Hotkeys.Clear();
+        Dictionary<string, string> hotkeys = HotkeyCatalog.Normalize(settings.hotkeys);
+        foreach (HotkeyDefinition definition in HotkeyCatalog.Definitions)
+            Hotkeys.Add(
+                new HotkeySettingViewModel(
+                    definition,
+                    hotkeys[definition.Action.ToString()]
+                )
+            );
     }
 
     public SettingsRecord ExtractSettings() =>
@@ -213,11 +245,98 @@ public sealed class SettingsWindowViewModel : ReactiveObject
             synchronizerPollingInterval =
                 SynchronizerPollingInterval ?? SynchronizerPollingIntervalLowerBound,
             quickAccess = AsterSettings.QuickAccess,
+            hotkeys = Hotkeys.ToDictionary(
+                item => item.Action.ToString(),
+                item => item.Gesture,
+                StringComparer.Ordinal
+            ),
         };
 
     public void Save(SettingsRecord settings) => AsterSettings.ImportSettings(settings);
 
     public void ResetToDefault() => SetValues(AsterSettings.DefaultSettings);
+
+    public void BeginHotkeyCapture(HotkeySettingViewModel hotkey)
+    {
+        if (_capturingHotkey is not null)
+            _capturingHotkey.IsCapturing = false;
+
+        _capturingHotkey = hotkey;
+        hotkey.IsCapturing = true;
+        HotkeyStatusMessage = "Press a key combination. Escape cancels.";
+    }
+
+    public void ResetHotkey(HotkeySettingViewModel hotkey)
+    {
+        string defaultGesture = hotkey.DefaultGesture;
+        HotkeySettingViewModel? conflict = Hotkeys.FirstOrDefault(item =>
+            item != hotkey && item.Gesture == defaultGesture
+        );
+        if (conflict is not null)
+        {
+            HotkeyStatusMessage =
+                $"Cannot restore {defaultGesture}: it is currently assigned to {conflict.Description}.";
+            return;
+        }
+
+        CancelHotkeyCapture();
+        hotkey.Gesture = defaultGesture;
+        HotkeyStatusMessage = string.Empty;
+    }
+
+    public bool CaptureHotkey(Key key, KeyModifiers modifiers)
+    {
+        if (_capturingHotkey is not { } hotkey)
+            return false;
+
+        if (key == Key.Escape)
+        {
+            CancelHotkeyCapture();
+            HotkeyStatusMessage = string.Empty;
+            return true;
+        }
+
+        if (IsModifierKey(key))
+            return true;
+
+        if (key == Key.Enter || key == Key.None)
+        {
+            HotkeyStatusMessage = "Enter and Escape are reserved for dialog controls.";
+            return true;
+        }
+
+        string gesture = HotkeyCatalog.FormatGesture(new KeyGesture(key, modifiers));
+        HotkeySettingViewModel? conflict = Hotkeys.FirstOrDefault(item =>
+            item != hotkey && item.Gesture == gesture
+        );
+        if (conflict is not null)
+        {
+            HotkeyStatusMessage = $"{gesture} is already assigned to {conflict.Description}.";
+            return true;
+        }
+
+        hotkey.Gesture = gesture;
+        CancelHotkeyCapture();
+        HotkeyStatusMessage = string.Empty;
+        return true;
+    }
+
+    private void CancelHotkeyCapture()
+    {
+        if (_capturingHotkey is not null)
+            _capturingHotkey.IsCapturing = false;
+        _capturingHotkey = null;
+    }
+
+    private static bool IsModifierKey(Key key) =>
+        key is Key.LeftCtrl
+            or Key.RightCtrl
+            or Key.LeftShift
+            or Key.RightShift
+            or Key.LeftAlt
+            or Key.RightAlt
+            or Key.LWin
+            or Key.RWin;
 
     private static string SanitizeInput(string input, char[] invalidChars)
     {

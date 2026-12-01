@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using Aster.Core.Models;
@@ -42,13 +43,38 @@ public sealed class FileSystemEntryViewModel : ReactiveObject
 
     public string Name => FileSystemEntry.Name;
 
+    public string RenameText
+    {
+        get => _renameText;
+        set => this.RaiseAndSetIfChanged(ref _renameText, value);
+    }
+    private string _renameText = string.Empty;
+
+    public bool IsRenaming
+    {
+        get => _isRenaming;
+        set => this.RaiseAndSetIfChanged(ref _isRenaming, value);
+    }
+    private bool _isRenaming;
+
+    public void BeginRename()
+    {
+        RenameText = Name;
+        IsRenaming = true;
+    }
+
     public DateTime LastModTime { get; }
 
     public string LastModified { get; }
 
     public long? SizeB { get; }
 
-    public string Size { get; }
+    public string Size
+    {
+        get => _size;
+        private set => this.RaiseAndSetIfChanged(ref _size, value);
+    }
+    private string _size = string.Empty;
 
     public string Type { get; }
 
@@ -92,7 +118,7 @@ public sealed class FileSystemEntryViewModel : ReactiveObject
         LastModTime = entry.LastModified;
         LastModified = GetLastModified(LastModTime);
         SizeB = null;
-        Size = string.Empty;
+        Size = "Counting...";
         Permissions = FormatPermissions(entry.UnixMode, isDirectory: true);
         Type = DirectoryLabel;
 
@@ -102,7 +128,27 @@ public sealed class FileSystemEntryViewModel : ReactiveObject
         IsArchived = fileSystem.ArchiveManager.IsArchived(entry.PathToEntry);
         SupportsOpenAs = fileSystem.FileProperties.SupportsOpenAs(entry);
 
+        _ = LoadDirectoryItemCountAsync(fileSystem.FileInfoProvider, entry.PathToEntry);
         _ = LoadIconAsync(entry, fileSystem.IconProvider);
+    }
+
+    private async Task LoadDirectoryItemCountAsync(IFileInfoProvider fileInfoProvider, string path)
+    {
+        ValueResult<DirectoryContents> result = await fileInfoProvider.GetPathEntriesAsync(
+            path,
+            includeHidden: true,
+            includeOs: true,
+            ct: CancellationToken.None
+        );
+
+        if (!result.IsOk)
+        {
+            Size = "Unavailable";
+            return;
+        }
+
+        int itemCount = result.Value.Dirs.Count + result.Value.Files.Count;
+        Size = itemCount == 1 ? "1 item" : $"{itemCount} items";
     }
 
     private async Task LoadIconAsync(DirectoryEntryInfo entry, IIconProvider iconProvider) =>

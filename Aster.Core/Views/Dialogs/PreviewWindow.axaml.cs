@@ -7,6 +7,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Aster.Core.Services.Dialogs;
 using Aster.Core.ViewModels;
+using Aster.Core.Views.Helpers;
 
 namespace Aster.Core.Views.Dialogs;
 
@@ -32,6 +33,7 @@ public partial class PreviewWindow : Window
     public PreviewWindow()
     {
         InitializeComponent();
+        ButtonClickLogger.Attach(this);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
     }
 
@@ -102,8 +104,6 @@ public partial class PreviewWindow : Window
             Close();
         }
     }
-
-    private void ClosePreview(object? sender, RoutedEventArgs e) => Close();
 
     private async void CopyText(object? sender, RoutedEventArgs e)
     {
