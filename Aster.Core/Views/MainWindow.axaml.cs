@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         _previousPanel = listViewPanel;
         _previousTemplate = listViewTemplate;
 
+        ButtonClickLogger.Attach(this);
         AddHandler(KeyDownEvent, TunnelKeyDown, RoutingStrategies.Tunnel);
     }
 

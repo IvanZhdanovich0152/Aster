@@ -4,6 +4,7 @@ using System.Threading;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Aster.Core.Services.Dialogs;
+using Aster.Core.Views.Helpers;
 using ReactiveUI;
 
 namespace Aster.Core.Views.Dialogs;
@@ -14,7 +15,11 @@ public partial class ProgressDialogWindow : Window
 
     public required CancellationTokenSource? Cts { get; init; }
 
-    public ProgressDialogWindow() => InitializeComponent();
+    public ProgressDialogWindow()
+    {
+        InitializeComponent();
+        ButtonClickLogger.Attach(this);
+    }
 
     protected override void OnOpened(EventArgs e) =>
         DataContext = new ProgressReporterVm(Reporter, Cts);

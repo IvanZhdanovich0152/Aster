@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Aster.Core.ViewModels;
+using Aster.Core.Views.Helpers;
 
 namespace Aster.Core.Views;
 
@@ -11,6 +12,7 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         DataContext = new SettingsWindowViewModel(AsterSettings.CurrentSettings);
+        ButtonClickLogger.Attach(this);
         AddHandler(KeyDownEvent, KeyPressed, RoutingStrategies.Tunnel);
     }
 
