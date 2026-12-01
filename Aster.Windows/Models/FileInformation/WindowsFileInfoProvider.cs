@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Aster.Core;
-using Aster.Core.Models;
-using Aster.Core.Models.FileInformation;
 
 namespace Aster.Windows.Models.FileInformation;
 
@@ -97,13 +95,20 @@ public class WindowsFileInfoProvider : LocalFileInfoProvider
 
         try
         {
-            IWshRuntimeLibrary.WshShell shell = new();
-            IWshRuntimeLibrary.IWshShortcut shortcut = (IWshRuntimeLibrary.IWshShortcut)
-                shell.CreateShortcut(linkPath);
+            Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null)
+                return false;
 
-            if (Directory.Exists(shortcut.TargetPath))
+            dynamic? shell = Activator.CreateInstance(shellType);
+            if (shell == null)
+                return false;
+
+            var shortcut = shell.CreateShortcut(linkPath);
+            string? targetPath = shortcut?.TargetPath;
+
+            if (!string.IsNullOrEmpty(targetPath) && Directory.Exists(targetPath))
             {
-                directory = shortcut.TargetPath;
+                directory = targetPath;
                 return true;
             }
             return false;
@@ -113,4 +118,5 @@ public class WindowsFileInfoProvider : LocalFileInfoProvider
             return false;
         }
     }
+
 }

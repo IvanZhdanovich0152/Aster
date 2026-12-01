@@ -134,7 +134,6 @@
                         <TextBlock Classes="Section" Text="Features" />
 
                         <StackPanel Spacing="8">
-                            <CheckBox Content="Git Integration" IsChecked="False" />
                             <CheckBox Content="Show Undo/Redo Error Dialogs" IsChecked="{Binding ShowUndoRedoErrorDialogs}" />
                         </StackPanel>
 

@@ -2,8 +2,6 @@ using System;
 using System.Runtime.InteropServices;
 using Aster.Core.Models;
 using Microsoft.VisualBasic.FileIO;
-using FolderItem = Shell32.FolderItem;
-using FolderItemVerb = Shell32.FolderItemVerb;
 
 namespace Aster.Windows.Models.Shell;
 
@@ -23,21 +21,40 @@ public class WindowsBinInteraction : IBinInteraction
 
     private static SimpleResult RestoreInternal(string originalPath)
     {
-        Shell32.Shell shell = new();
-        Shell32.Folder bin = shell.NameSpace(BinFolderId);
+        Type? shellType = Type.GetTypeFromProgID("Shell.Application");
+        if (shellType == null)
+            return SimpleResult.Error("Shell.Application COM object is not available.");
+
+        dynamic? shell = Activator.CreateInstance(shellType);
+        if (shell == null)
+            return SimpleResult.Error("Failed to create Shell.Application instance.");
+
+        dynamic? bin = null;
         SimpleResult result = SimpleResult.Error($"Entry: \"{originalPath}\" not found.");
+
         try
         {
-            foreach (FolderItem item in bin.Items())
+            bin = shell.NameSpace(BinFolderId);
+            if (bin == null)
+                return SimpleResult.Error("Failed to access Recycle Bin.");
+
+            foreach (dynamic item in bin.Items())
             {
-                if (
-                    TryGetOriginalPath(item, out string? itemOriginalPath)
-                    && LocalPathTools.PathsAreEqual(itemOriginalPath, originalPath)
-                )
+                try
                 {
-                    DoVerb(item, RestoreVerb);
-                    result = SimpleResult.Ok();
-                    break;
+                    if (
+                        TryGetOriginalPath(item, out string? itemOriginalPath)
+                        && LocalPathTools.PathsAreEqual(itemOriginalPath, originalPath)
+                    )
+                    {
+                        DoVerb(item, RestoreVerb);
+                        result = SimpleResult.Ok();
+                        break;
+                    }
+                }
+                finally
+                {
+                    Marshal.FinalReleaseComObject(item);
                 }
             }
         }
@@ -45,13 +62,17 @@ public class WindowsBinInteraction : IBinInteraction
         {
             result = SimpleResult.Error(ex.Message);
         }
-        Marshal.FinalReleaseComObject(bin);
-        Marshal.FinalReleaseComObject(shell);
+        finally
+        {
+            if (bin != null)
+                Marshal.FinalReleaseComObject(bin);
+            Marshal.FinalReleaseComObject(shell);
+        }
 
         return result;
     }
-
-    private static bool TryGetOriginalPath(FolderItem item, out string? originalPath)
+    
+    private static bool TryGetOriginalPath(dynamic item, out string? originalPath)
     {
         originalPath = null;
         try
@@ -72,9 +93,9 @@ public class WindowsBinInteraction : IBinInteraction
         }
     }
 
-    private static void DoVerb(FolderItem item, string verb)
+    private static void DoVerb(dynamic item, string verb)
     {
-        foreach (FolderItemVerb verbObject in item.Verbs())
+        foreach (dynamic verbObject in item.Verbs())
             if (verbObject.Name.Contains(verb, StringComparison.CurrentCultureIgnoreCase))
             {
                 verbObject.DoIt();

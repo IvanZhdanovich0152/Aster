@@ -25,15 +25,23 @@ public class WindowsShellHandler : ILocalShellHandler
             string parentDir =
                 Path.GetDirectoryName(path)
                 ?? Path.GetPathRoot(path)
-                ?? throw new ArgumentNullException(path);
+                ?? throw new ArgumentNullException(nameof(path));
             string linkPath = Path.Combine(parentDir, linkName);
 
-            IWshRuntimeLibrary.WshShell wshShell = new();
-            IWshRuntimeLibrary.IWshShortcut shortcut = wshShell.CreateShortcut(linkPath);
+            Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null)
+                return SimpleResult.Error("WScript.Shell COM object is not available.");
+
+            dynamic? wshShell = Activator.CreateInstance(shellType);
+            if (wshShell == null)
+                return SimpleResult.Error("Failed to create WScript.Shell instance.");
+
+            var shortcut = wshShell.CreateShortcut(linkPath);
 
             shortcut.TargetPath = path;
-            shortcut.WorkingDirectory = Path.GetDirectoryName(path);
+            shortcut.WorkingDirectory = Path.GetDirectoryName(path) ?? string.Empty;
             shortcut.Save();
+        
             return SimpleResult.Ok();
         }
         catch (Exception ex)
