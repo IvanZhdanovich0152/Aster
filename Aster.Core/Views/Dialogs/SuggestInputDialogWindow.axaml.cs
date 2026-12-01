@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Aster.Core.Views.Helpers;
 
 namespace Aster.Core.Views.Dialogs;
 
@@ -14,7 +15,11 @@ public partial class SuggestInputDialogWindow : Window
 
     public IEnumerable<string> Options { get; init; } = [];
 
-    public SuggestInputDialogWindow() => InitializeComponent();
+    public SuggestInputDialogWindow()
+    {
+        InitializeComponent();
+        ButtonClickLogger.Attach(this);
+    }
 
     protected override void OnOpened(EventArgs e)
     {

@@ -1,16 +1,17 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.Templates;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aster.Core.Models;
 using Aster.Core.ViewModels;
 using Aster.Core.Views.Helpers; 
 using ICommand = System.Windows.Input.ICommand;
@@ -21,9 +22,13 @@ public partial class MainWindow : Window
 {
     private MainWindowViewModel? _viewModel;
 
-    private readonly Dictionary<Button, KeyGesture> _buttonHotKeys = new();
+    private readonly Dictionary<Button, KeyGesture?> _buttonHotKeys = new();
+    private readonly Dictionary<Button, object?> _buttonToolTips = new();
     private readonly List<KeyBinding> _keyBindings = new();
-    private readonly KeyBinding? _backupDeleteKeyBinding;
+    private readonly Dictionary<HotkeyAction, Button> _shortcutButtons = new();
+    private readonly Dictionary<HotkeyAction, KeyBinding> _shortcutKeyBindings = new();
+    private KeyBinding? _backupDeleteKeyBinding;
+    private KeyGesture _searchGesture = new(Key.F, KeyModifiers.Control);
 
     private readonly DataTemplate _iconViewTemplate;
     private readonly DataTemplate _listViewTemplate;
@@ -57,8 +62,7 @@ public partial class MainWindow : Window
         _previousPanel = listViewPanel;
         _previousTemplate = listViewTemplate;
 
-        _backupDeleteKeyBinding = KeyBindings.FirstOrDefault(kb => kb.Gesture.Key is Key.None);
-
+        ButtonClickLogger.Attach(this);
         AddHandler(KeyDownEvent, TunnelKeyDown, RoutingStrategies.Tunnel);
     }
 
@@ -75,7 +79,10 @@ public partial class MainWindow : Window
         base.OnDataContextChanged(e);
 
         if (DataContext is MainWindowViewModel vm)
+        {
             vm.PropertyChanged += OnViewModelPropertyChanged;
+            vm.RenameEntryRequested += OnRenameEntryRequested;
+        }
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -88,11 +95,14 @@ public partial class MainWindow : Window
             case nameof(MainWindowViewModel.Searching) when _viewModel.Searching:
                 FileDisplay.ItemTemplate = _searchViewTemplate;
                 FileDisplay.ItemsPanel = _listViewPanel;
+                FileContentScrollViewer.HorizontalScrollBarVisibility =
+                    ScrollBarVisibility.Auto;
                 break;
 
             case nameof(MainWindowViewModel.Searching):
                 FileDisplay.ItemTemplate = _previousTemplate;
                 FileDisplay.ItemsPanel = _previousPanel;
+                SetHorizontalScrolling(_previousTemplate != _iconViewTemplate);
                 SearchBox.Text = string.Empty;
                 break;
 
@@ -111,12 +121,24 @@ public partial class MainWindow : Window
 
         foreach (Button button in this.GetVisualDescendants().OfType<Button>())
         {
+            _buttonToolTips[button] = ToolTip.GetTip(button);
             ConstructToolTip(button);
             if (button.HotKey is not null)
                 _buttonHotKeys[button] = button.HotKey;
         }
 
+        foreach (Button button in _buttonHotKeys.Keys)
+            button.HotKey = null;
+
         _keyBindings.AddRange(KeyBindings);
+        _backupDeleteKeyBinding = _keyBindings.FirstOrDefault(kb => kb.Gesture.Key is Key.None);
+        if (_backupDeleteKeyBinding is not null)
+            _backupDeleteKeyBinding.Gesture = _viewModel?.IsLocal == false
+                ? new KeyGesture(Key.Delete)
+                : new KeyGesture(Key.None);
+
+        ConfigureShortcutTargets();
+        ApplyShortcutBindings();
 
         if (AsterSettings.DisplayMode is DisplayMode.IconView)
             IconView();
@@ -124,26 +146,105 @@ public partial class MainWindow : Window
             ListView();
     }
 
-    private static void ConstructToolTip(Button button)
-    {
-        KeyGesture? gesture = button.HotKey;
-        if (gesture is null)
-            return;
+    private void ConstructToolTip(Button button) =>
+        ConstructToolTip(button, button.HotKey);
 
-        object? tooltip = ToolTip.GetTip(button);
+    private void ConstructToolTip(Button button, KeyGesture? gesture)
+    {
+        object? tooltip = _buttonToolTips.GetValueOrDefault(button);
         object? content = button.Content;
 
         switch (tooltip)
         {
+            case not null when gesture is not null:
+                ToolTip.SetTip(button, $"{tooltip} ({HotkeyCatalog.FormatGesture(gesture)})");
+                break;
             case not null:
-                ToolTip.SetTip(button, $"{tooltip} ({gesture})");
+                ToolTip.SetTip(button, tooltip);
                 break;
-            case null when content is not null:
-                ToolTip.SetTip(button, $"{content} ({gesture})");
+            case null when content is not null && gesture is not null:
+                ToolTip.SetTip(button, $"{content} ({HotkeyCatalog.FormatGesture(gesture)})");
                 break;
-            case null:
-                ToolTip.SetTip(button, gesture.ToString());
+            case null when gesture is not null:
+                ToolTip.SetTip(button, HotkeyCatalog.FormatGesture(gesture));
                 break;
+        }
+    }
+
+    private void ConfigureShortcutTargets()
+    {
+        _shortcutButtons[HotkeyAction.GoBack] = GoBackButton;
+        _shortcutButtons[HotkeyAction.GoForward] = GoForwardButton;
+        _shortcutButtons[HotkeyAction.Reload] = ReloadButton;
+        _shortcutButtons[HotkeyAction.OpenTerminal] = OpenTerminalButton;
+        _shortcutButtons[HotkeyAction.NewFile] = NewFileButton;
+        _shortcutButtons[HotkeyAction.NewDirectory] = NewDirectoryButton;
+        _shortcutButtons[HotkeyAction.Cut] = CutButton;
+        _shortcutButtons[HotkeyAction.Copy] = CopyButton;
+        _shortcutButtons[HotkeyAction.Paste] = PasteButton;
+        _shortcutButtons[HotkeyAction.Rename] = RenameButton;
+        _shortcutButtons[HotkeyAction.MoveToTrash] = DeleteButton;
+
+        _shortcutKeyBindings[HotkeyAction.MoveToTrash] = FindKeyBinding(
+            Key.Delete,
+            KeyModifiers.None
+        );
+        _shortcutKeyBindings[HotkeyAction.PermanentlyDelete] = FindKeyBinding(
+            Key.Delete,
+            KeyModifiers.Shift
+        );
+        _shortcutKeyBindings[HotkeyAction.Undo] = FindKeyBinding(Key.Z, KeyModifiers.Control);
+        _shortcutKeyBindings[HotkeyAction.Redo] = FindKeyBinding(Key.Y, KeyModifiers.Control);
+        _shortcutKeyBindings[HotkeyAction.SelectAll] = FindKeyBinding(Key.A, KeyModifiers.Control);
+        _shortcutKeyBindings[HotkeyAction.SelectNone] = FindKeyBinding(
+            Key.L,
+            KeyModifiers.Control | KeyModifiers.Shift
+        );
+        _shortcutKeyBindings[HotkeyAction.InvertSelection] = FindKeyBinding(
+            Key.Multiply,
+            KeyModifiers.None
+        );
+        _shortcutKeyBindings[HotkeyAction.GoUp] = FindKeyBinding(Key.Up, KeyModifiers.Alt);
+        _shortcutKeyBindings[HotkeyAction.Preview] = FindKeyBinding(Key.Space, KeyModifiers.None);
+    }
+
+    private KeyBinding FindKeyBinding(Key key, KeyModifiers modifiers) =>
+        _keyBindings.Single(binding =>
+            binding.Gesture.Key == key && binding.Gesture.KeyModifiers == modifiers
+        );
+
+    private void ApplyShortcutBindings()
+    {
+        if (_shortcutButtons.Count == 0 || _shortcutKeyBindings.Count == 0)
+            return;
+
+        foreach (HotkeyDefinition definition in HotkeyCatalog.Definitions)
+        {
+            KeyGesture gesture = HotkeyCatalog.GetGesture(
+                AsterSettings.Hotkeys,
+                definition.Action
+            );
+
+            switch (definition.Target)
+            {
+                case HotkeyTarget.Button:
+                    Button button = _shortcutButtons[definition.Action];
+                    KeyGesture? buttonGesture =
+                        definition.Action == HotkeyAction.MoveToTrash ? null : gesture;
+                    _buttonHotKeys[button] = buttonGesture;
+                    button.HotKey =
+                        FocusManager?.GetFocusedElement() is TextBox ? null : buttonGesture;
+                    ConstructToolTip(button, gesture);
+                    break;
+                case HotkeyTarget.KeyBinding:
+                    _shortcutKeyBindings[definition.Action].Gesture = gesture;
+                    break;
+                case HotkeyTarget.WindowHandler:
+                    _searchGesture = gesture;
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException();
+            }
         }
     }
     
@@ -230,21 +331,97 @@ public partial class MainWindow : Window
 
     private void OnRenameClicked(object sender, RoutedEventArgs e)
     {
-        if (
-            _viewModel is null
-            || _viewModel.SelectedFiles.Count == 0
-            || FileDisplay.SelectedItems is not IList list
-            || list.Count == 0
-            || list[^1] is not FileSystemEntryViewModel entry
-        )
+        if (_viewModel is null)
             return;
 
+        if (
+            sender is Control { DataContext: FileSystemEntryViewModel contextEntry }
+            && !_viewModel.SelectedFiles.Contains(contextEntry)
+        )
+        {
+            _viewModel.SelectedFiles.Clear();
+            _viewModel.SelectedFiles.Add(contextEntry);
+        }
+
+        if (_viewModel.SelectedFiles.Count == 1)
+        {
+            BeginInlineRename(_viewModel.SelectedFiles[0]);
+            return;
+        }
+
+        if (_viewModel.SelectedFiles.Count < 2)
+            return;
+
+        FileSystemEntryViewModel entry = _viewModel.SelectedFiles[^1];
         NewNameBar.IsVisible = true;
         NameInputBox.Focus();
         NameInputBox.Text = entry.Name;
-
         NameInputBox.SelectionStart = 0;
         NameInputBox.SelectionEnd = entry.FileSystemEntry.NameWoExtension.Length;
+    }
+
+    private void OnRenameEntryRequested(FileSystemEntryViewModel entry) =>
+        FocusInlineNameEditor(entry);
+
+    private void BeginInlineRename(FileSystemEntryViewModel entry)
+    {
+        entry.BeginRename();
+        FocusInlineNameEditor(entry);
+    }
+
+    private void FocusInlineNameEditor(FileSystemEntryViewModel entry)
+    {
+        FileDisplay.ScrollIntoView(entry);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (!entry.IsRenaming)
+                    return;
+
+                TextBox? editor = FileDisplay
+                    .GetVisualDescendants()
+                    .OfType<TextBox>()
+                    .FirstOrDefault(textBox =>
+                        ReferenceEquals(textBox.DataContext, entry)
+                        && textBox.Classes.Contains("InlineNameEditor")
+                    );
+                if (editor is null)
+                    return;
+
+                editor.Focus();
+                editor.SelectionStart = 0;
+                editor.SelectionEnd = Math.Min(
+                    entry.FileSystemEntry.NameWoExtension.Length,
+                    editor.Text?.Length ?? 0
+                );
+            },
+            DispatcherPriority.Loaded
+        );
+    }
+
+    private void InlineNameEditorLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (
+            sender is not TextBox editor
+            || editor.DataContext is not FileSystemEntryViewModel entry
+        )
+            return;
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!entry.IsRenaming)
+                return;
+
+            for (
+                Visual? current = FocusManager?.GetFocusedElement() as Visual;
+                current is not null;
+                current = current.GetVisualParent()
+            )
+                if (ReferenceEquals(current, editor))
+                    return;
+
+            entry.IsRenaming = false;
+        });
     }
 
     private void InputBarLostFocus(object sender, RoutedEventArgs e) =>
@@ -279,6 +456,7 @@ public partial class MainWindow : Window
     {
         FileDisplay.ItemsPanel = _previousPanel = _listViewPanel;
         FileDisplay.ItemTemplate = _previousTemplate = _listViewTemplate;
+        SetHorizontalScrolling(true);
         AsterSettings.DisplayMode = DisplayMode.ListView;
     }
     
@@ -286,13 +464,20 @@ public partial class MainWindow : Window
     {
         FileDisplay.ItemsPanel = _previousPanel = _iconViewPanel;
         FileDisplay.ItemTemplate = _previousTemplate = _iconViewTemplate;
+        SetHorizontalScrolling(false);
         AsterSettings.DisplayMode = DisplayMode.IconView;
     }
 
-    private void OpenSettings(object sender, RoutedEventArgs e)
+    private void SetHorizontalScrolling(bool enabled) =>
+        FileContentScrollViewer.HorizontalScrollBarVisibility = enabled
+            ? ScrollBarVisibility.Auto
+            : ScrollBarVisibility.Disabled;
+
+    private async void OpenSettings(object sender, RoutedEventArgs e)
     {
         SettingsWindow settingsWindow = new();
-        settingsWindow.ShowDialog(this);
+        await settingsWindow.ShowDialog(this);
+        ApplyShortcutBindings();
     }
 
     private void SuppressHotKeys()
@@ -312,7 +497,7 @@ public partial class MainWindow : Window
     private void RestoreHotKeys()
     {
         KeyBindings.AddRange(_keyBindings);
-        foreach ((Button button, KeyGesture gesture) in _buttonHotKeys)
+        foreach ((Button button, KeyGesture? gesture) in _buttonHotKeys)
             button.HotKey = gesture;
     }
 
@@ -325,6 +510,25 @@ public partial class MainWindow : Window
 
     private void TunnelKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Source is TextBox editor && editor.Classes.Contains("InlineNameEditor"))
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                CommitInlineName(editor);
+            }
+            else if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                if (editor.DataContext is FileSystemEntryViewModel entry)
+                {
+                    entry.IsRenaming = false;
+                    FocusSink.Focus();
+                }
+            }
+            return;
+        }
+
         switch (e)
         {
             case { Key: Key.Enter }:
@@ -333,9 +537,19 @@ public partial class MainWindow : Window
             case { Key: Key.Escape }:
                 OnEscapePressed(e);
                 return;
-            case { KeyModifiers: KeyModifiers.Control, Key: Key.F }:
-                OnCtrlFPressed(e);
-                return;
+        }
+
+        if (
+            e.Key == _searchGesture.Key
+            && e.KeyModifiers == _searchGesture.KeyModifiers
+            && (
+                _searchGesture.KeyModifiers != KeyModifiers.None
+                || FocusManager?.GetFocusedElement() is not TextBox
+            )
+        )
+        {
+            OnCtrlFPressed(e);
+            return;
         }
 
         if (
@@ -351,6 +565,29 @@ public partial class MainWindow : Window
             FileDisplay.ContainerFromIndex(0)?.Focus();
         }
         e.Handled = true;
+    }
+
+    private void CommitInlineName(TextBox editor)
+    {
+        if (
+            _viewModel is null
+            || editor.DataContext is not FileSystemEntryViewModel entry
+            || !entry.IsRenaming
+        )
+            return;
+
+        string newName = (editor.Text ?? string.Empty).Trim();
+        entry.IsRenaming = false;
+        FocusSink.Focus();
+        if (
+            string.IsNullOrWhiteSpace(newName)
+            || string.Equals(newName, entry.Name, StringComparison.Ordinal)
+        )
+            return;
+
+        _viewModel.SelectedFiles.Clear();
+        _viewModel.SelectedFiles.Add(entry);
+        ExecuteCommand(_viewModel.RenameCommand, newName);
     }
 
     private void OnCtrlFPressed(KeyEventArgs e)

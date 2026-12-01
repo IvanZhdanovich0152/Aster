@@ -28,7 +28,7 @@
     </Window.Styles>
 
     <Grid Margin="20" RowDefinitions="Auto,*,Auto">
-        <Grid ColumnDefinitions="*,Auto">
+        <Grid>
             <StackPanel Spacing="4">
                 <TextBlock x:Name="FileNameText"
                            FontSize="18"
@@ -38,13 +38,6 @@
                            FontSize="12"
                            Foreground="{DynamicResource IconColor}" />
             </StackPanel>
-            <Button Grid.Column="1"
-                    Width="34"
-                    Height="34"
-                    Classes="PreviewButton"
-                    Click="ClosePreview"
-                    Content="&#xF00D;"
-                    FontFamily="{DynamicResource IconFont}" />
         </Grid>
 
         <Border Grid.Row="1"

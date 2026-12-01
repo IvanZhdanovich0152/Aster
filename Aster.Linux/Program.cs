@@ -6,14 +6,9 @@ using Avalonia;
 using Avalonia.Input.Platform;
 using Aster.Core;
 using Aster.Core.Models;
-using Aster.Core.Services.Dialogs;
-using Aster.Core.Services.FileOperations;
 using Aster.Core.ViewModels;
 using Aster.Core.Views;
-using Aster.Linux.Models.FileInformation;
-using Aster.Linux.Services.FileOperations;
 using Aster.Linux.Services.Logging;
-using Aster.Linux.Services.Shell;
 using ReactiveUI.Avalonia;
 
 namespace Aster.Linux;

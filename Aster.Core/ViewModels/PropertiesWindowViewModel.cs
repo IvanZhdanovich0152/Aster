@@ -6,11 +6,6 @@ using Aster.Core.Views;
 
 namespace Aster.Core.ViewModels;
 
-public interface IDisplayable
-{
-    public void Show();
-}
-
 [SuppressMessage("ReSharper", "UnusedAutoPropertyAccessor.Global")]
 public sealed class PropertiesWindowViewModel : IDisplayable
 {

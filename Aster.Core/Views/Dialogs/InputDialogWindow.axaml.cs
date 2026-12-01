@@ -2,6 +2,7 @@ using System;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Aster.Core.Views.Helpers;
 
 namespace Aster.Core.Views.Dialogs;
 
@@ -12,7 +13,11 @@ public partial class InputDialogWindow : Window
 
     public string Context { get; init; } = string.Empty;
 
-    public InputDialogWindow() => InitializeComponent();
+    public InputDialogWindow()
+    {
+        InitializeComponent();
+        ButtonClickLogger.Attach(this);
+    }
 
     protected override void OnOpened(EventArgs e)
     {
