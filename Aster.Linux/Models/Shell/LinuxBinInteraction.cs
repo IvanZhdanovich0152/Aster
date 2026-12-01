@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using Aster.Core.Models;
 
@@ -56,5 +57,5 @@ public class LinuxBinInteraction : IBinInteraction
     private ValueResult<string> MoveEntryToTrash(string path) =>
         _shellHandler.ExecuteCommand("gio", "trash", path);
 
-    public void Dispose() { }
+    public void Dispose() => GC.SuppressFinalize(this);
 }

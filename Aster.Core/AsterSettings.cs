@@ -82,30 +82,31 @@ public static class AsterSettings
             automaticRefreshInterval = AutomaticRefreshInterval,
             synchronizerPollingInterval = SynchronizerPollingInterval,
             quickAccess = QuickAccess,
+            hotkeys = new(Hotkeys),
             syncHiddenFiles = SyncHiddenFiles,
         };
 
     private static string _previousSettingsJson = string.Empty;
 
-    public static string NewImageName { get; set; }
+    public static string NewImageName { get; set; } = "New Image";
 
-    public static string NewTextFileName { get; set; }
+    public static string NewTextFileName { get; set; } = "New Text File";
 
-    public static string NewFileName { get; set; }
+    public static string NewFileName { get; set; } = "New File";
 
-    public static string NewDirectoryName { get; set; }
+    public static string NewDirectoryName { get; set; } = "New Folder";
 
-    public static string NotepadApp { get; set; }
+    public static string NotepadApp { get; set; } = string.Empty;
 
-    public static string NotepadAppArgs { get; set; }
+    public static string NotepadAppArgs { get; set; } = string.Empty;
 
-    public static string Terminal { get; set; }
+    public static string Terminal { get; set; } = string.Empty;
 
-    public static string TerminalArgs { get; set; }
+    public static string TerminalArgs { get; set; } = string.Empty;
 
     public static bool OpenInLastLocation { get; set; }
 
-    public static string OpenIn { get; set; }
+    public static string OpenIn { get; set; } = string.Empty;
 
     public static AppThemeMode ThemeMode { get; set; }
 
@@ -140,7 +141,10 @@ public static class AsterSettings
     public const int SynchronizerPollingIntervalLowerBound = 250;
     public const int SynchronizerPollingIntervalUpperBound = 5 * 60 * 1000;
 
-    public static List<string> QuickAccess { get; set; }
+    public static List<string> QuickAccess { get; set; } = [];
+
+    public static Dictionary<string, string> Hotkeys { get; private set; } =
+        HotkeyCatalog.CreateDefaultBindings();
 
     public static bool SyncHiddenFiles { get; set; }
     
@@ -234,6 +238,7 @@ public static class AsterSettings
         );
 
         QuickAccess = settings.quickAccess ?? new List<string>();
+        Hotkeys = HotkeyCatalog.Normalize(settings.hotkeys);
         SyncHiddenFiles = settings.syncHiddenFiles;
 
         OnSettingsChange?.Invoke();

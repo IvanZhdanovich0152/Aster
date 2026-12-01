@@ -89,7 +89,7 @@ public class ClipboardManager : IClipboardManager
         try
         {
             MemoryStream stream = new();
-            bitmap.Save(stream);
+            bitmap.Save(stream, PngBitmapEncoderOptions.Default);
             stream.Position = 0;
 
             using FileTransferStream fileStream = new(imgName, stream);

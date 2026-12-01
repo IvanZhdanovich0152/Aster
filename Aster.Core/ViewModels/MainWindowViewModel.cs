@@ -134,6 +134,18 @@ public sealed partial class MainWindowViewModel : ReactiveObject, IDisposable
     }
     private string _searchWaterMark = string.Empty;
 
+    public string NewFileShortcut =>
+        HotkeyCatalog.GetDisplay(AsterSettings.Hotkeys, HotkeyAction.NewFile);
+
+    public string NewDirectoryShortcut =>
+        HotkeyCatalog.GetDisplay(AsterSettings.Hotkeys, HotkeyAction.NewDirectory);
+
+    public string OpenTerminalShortcut =>
+        HotkeyCatalog.GetDisplay(AsterSettings.Hotkeys, HotkeyAction.OpenTerminal);
+
+    public string ReloadShortcut =>
+        HotkeyCatalog.GetDisplay(AsterSettings.Hotkeys, HotkeyAction.Reload);
+
     public string SelectionInfo
     {
         get => _selectionInfo;
@@ -211,8 +223,6 @@ public sealed partial class MainWindowViewModel : ReactiveObject, IDisposable
 
     public ReactiveCommand<FileSystemEntryViewModel, RxVoid> ShowPropertiesCommand { get; }
 
-    public ReactiveCommand<FileSystemEntryViewModel?, Task> SyncDirCommand { get; }
-
     public ReactiveCommand<RxVoid, Task> PasteCommand { get; }
 
     public ReactiveCommand<RxVoid, RxVoid> MoveToTrashCommand { get; }
@@ -274,11 +284,6 @@ public sealed partial class MainWindowViewModel : ReactiveObject, IDisposable
             .Select(count => count == 1);
         IObservable<bool> localNotSearching = local.CombineLatest(notSearching, (l, nS) => l && nS);
         IObservable<bool> localSelection = local.CombineLatest(selection, (l, sl) => l && sl);
-        IObservable<bool> notLocalNotSearching = local.CombineLatest(
-            notSearching,
-            (loc, nSearch) => !loc && nSearch
-        );
-
         OpenEntriesCommand = ReactiveCommand.CreateFromTask(
             () => SelectedFiles.Count == 1 ? OpenEntryAsync(SelectedFiles[0]) : OpenEntries(),
             local
@@ -437,6 +442,11 @@ public sealed partial class MainWindowViewModel : ReactiveObject, IDisposable
 
     private void LoadSettings(bool reload)
     {
+        this.RaisePropertyChanged(nameof(NewFileShortcut));
+        this.RaisePropertyChanged(nameof(NewDirectoryShortcut));
+        this.RaisePropertyChanged(nameof(OpenTerminalShortcut));
+        this.RaisePropertyChanged(nameof(ReloadShortcut));
+
         if (!AsterSettings.ShowSpecialFolders)
             SpecialFolders.Clear();
         else if (SpecialFolders.Count == 0)

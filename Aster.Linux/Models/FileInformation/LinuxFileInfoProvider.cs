@@ -22,6 +22,9 @@ public class LinuxFileInfoProvider : LocalFileInfoProvider
 
     protected override UnixFileMode? GetUnixMode(string path)
     {
+        if (OperatingSystem.IsWindows())
+            return null;
+
         try
         {
             return File.GetUnixFileMode(path);

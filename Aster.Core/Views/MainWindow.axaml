@@ -295,12 +295,14 @@
                     </Flyout>
                 </Button.ContextFlyout>
             </Button>
-            <Button Classes="StateButton TopLeftButton"
+            <Button x:Name="ReloadButton"
+                    Classes="StateButton TopLeftButton"
                     Command="{Binding ReloadCommand}"
                     Content="&#xF01E;"
                     HotKey="F5"
                     ToolTip.Tip="Reload" />
-            <Button Classes="StateButton TopLeftButton"
+            <Button x:Name="OpenTerminalButton"
+                    Classes="StateButton TopLeftButton"
                     Command="{Binding OpenTerminalCommand}"
                     Content="&#xEBC7;"
                     HotKey="Shift+F12"
@@ -314,7 +316,7 @@
                          Text="{Binding PathBoxText, Mode=OneWay}" />
 
                 <Grid Grid.Column="1">
-                    <TextBox x:Name="SearchBox" Classes="SearchBox TopTextBox" Watermark="{Binding SearchWaterMark}" />
+                    <TextBox x:Name="SearchBox" Classes="SearchBox TopTextBox" PlaceholderText="{Binding SearchWaterMark}" />
                     <Button Classes="CancelSearchButton"
                             Command="{Binding CancelSearchCommand}"
                             Content="&#xF00D;"
@@ -327,12 +329,14 @@
 
         <Border Height="56" BorderBrush="{DynamicResource SecondaryColor}" BorderThickness="0 1 0 1" DockPanel.Dock="Top">
             <DockPanel Margin="18 0" LastChildFill="False">
-                <Button Classes="StateButton FileOperationButton"
+                <Button x:Name="NewFileButton"
+                        Classes="StateButton FileOperationButton"
                         Command="{Binding NewFileCommand}"
                         Content="&#xEA7F;"
                         HotKey="Ctrl+N"
                         ToolTip.Tip="New File" />
-                <Button Classes="StateButton FileOperationButton"
+                <Button x:Name="NewDirectoryButton"
+                        Classes="StateButton FileOperationButton"
                         Command="{Binding NewDirCommand}"
                         Content="&#xEA80;"
                         HotKey="Ctrl+Shift+N"
@@ -358,7 +362,8 @@
                         Content="&#xF0192;"
                         HotKey="Ctrl+V"
                         ToolTip.Tip="Paste" />
-                <Button Classes="StateButton FileOperationButton"
+                <Button x:Name="RenameButton"
+                        Classes="StateButton FileOperationButton"
                         Click="OnRenameClicked"
                         Content="&#xF0455;"
                         HotKey="F2"
@@ -634,14 +639,6 @@
 
                                             <Separator Classes="ContextMenuSeparator" />
                                             <MenuItem Classes="ContextMenuItem" Command="{Binding #FileDisplay.((vm:MainWindowViewModel)DataContext).ShowPropertiesCommand}" CommandParameter="{Binding}" Header="Properties" />
-                                            <MenuItem Classes="ContextMenuItem" Command="{Binding #FileDisplay.((vm:MainWindowViewModel)DataContext).SyncDirCommand}" CommandParameter="{Binding}" Header="Synchronize this directory">
-                                                <MenuItem.IsVisible>
-                                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                                        <Binding Path="IsDirectory" />
-                                                        <Binding Path="!#FileDisplay.((vm:MainWindowViewModel)DataContext).IsLocal" />
-                                                    </MultiBinding>
-                                                </MenuItem.IsVisible>
-                                            </MenuItem>
                                         </ContextMenu>
                                     </Setter.Value>
                                 </Setter>
@@ -655,7 +652,7 @@
                                                 <MenuItem.Header>
                                                     <Grid Width="220" ColumnDefinitions="*,Auto">
                                                         <TextBlock Text="New file" />
-                                                        <TextBlock Grid.Column="1" Opacity="0.6" Text="Ctrl+N" />
+                                                        <TextBlock Grid.Column="1" Opacity="0.6" Text="{Binding #FileDisplay.((vm:MainWindowViewModel)DataContext).NewFileShortcut}" />
                                                     </Grid>
                                                 </MenuItem.Header>
                                             </MenuItem>
@@ -664,7 +661,7 @@
                                                 <MenuItem.Header>
                                                     <Grid Width="220" ColumnDefinitions="*,Auto">
                                                         <TextBlock Text="New folder" />
-                                                        <TextBlock Grid.Column="1" Opacity="0.6" Text="Ctrl+Shift+N" />
+                                                        <TextBlock Grid.Column="1" Opacity="0.6" Text="{Binding #FileDisplay.((vm:MainWindowViewModel)DataContext).NewDirectoryShortcut}" />
                                                     </Grid>
                                                 </MenuItem.Header>
                                             </MenuItem>
@@ -675,7 +672,7 @@
                                                 <MenuItem.Header>
                                                     <Grid Width="220" ColumnDefinitions="*,Auto">
                                                         <TextBlock Text="Open in terminal" />
-                                                        <TextBlock Grid.Column="1" Opacity="0.6" Text="Shift+F12" />
+                                                        <TextBlock Grid.Column="1" Opacity="0.6" Text="{Binding #FileDisplay.((vm:MainWindowViewModel)DataContext).OpenTerminalShortcut}" />
                                                     </Grid>
                                                 </MenuItem.Header>
                                             </MenuItem>
@@ -686,7 +683,7 @@
                                                 <MenuItem.Header>
                                                     <Grid Width="220" ColumnDefinitions="*,Auto">
                                                         <TextBlock Text="Refresh" />
-                                                        <TextBlock Grid.Column="1" Opacity="0.6" Text="F5" />
+                                                        <TextBlock Grid.Column="1" Opacity="0.6" Text="{Binding #FileDisplay.((vm:MainWindowViewModel)DataContext).ReloadShortcut}" />
                                                     </Grid>
                                                 </MenuItem.Header>
                                             </MenuItem>
@@ -694,8 +691,6 @@
                                             <MenuItem Classes="ContextMenuItem" Command="{Binding #FileDisplay.((vm:MainWindowViewModel)DataContext).CopyPathCommand}" Header="Copy path" />
                                             <MenuItem Classes="ContextMenuItem" Command="{Binding #FileDisplay.((vm:MainWindowViewModel)DataContext).PasteCommand}" Header="Paste here" />
 
-                                            <Separator Classes="ContextMenuSeparator" IsVisible="{Binding !#FileDisplay.((vm:MainWindowViewModel)DataContext).IsLocal}" />
-                                            <MenuItem Classes="ContextMenuItem" Command="{Binding #FileDisplay.((vm:MainWindowViewModel)DataContext).SyncDirCommand}" Header="Synchronize this directory" IsVisible="{Binding !#FileDisplay.((vm:MainWindowViewModel)DataContext).IsLocal}" />
                                         </ContextMenu>
                                         <!--  ReSharper restore Xaml.PossibleNullReferenceException  -->
                                     </Setter.Value>

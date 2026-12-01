@@ -14,7 +14,6 @@
         CanResize="True"
         Foreground="{DynamicResource TextColor}"
         Icon="/Assets/aster.ico"
-        KeyDown="KeyPressed"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         mc:Ignorable="d">
@@ -113,6 +112,37 @@
                                       Content="Sort Reversed"
                                       IsChecked="{Binding SortReversed}" />
                         </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="Borders">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="Section" Text="Keyboard Shortcuts" />
+                        <TextBlock Classes="Subtext" Text="Click a shortcut and press a key combination to change it. Escape cancels capture." />
+                        <ItemsControl ItemsSource="{Binding Hotkeys}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HotkeySettingViewModel">
+                                    <Grid Margin="0 3" ColumnDefinitions="* 190 Auto">
+                                        <TextBlock Grid.Column="0"
+                                                   VerticalAlignment="Center"
+                                                   Text="{Binding Description}" />
+                                        <Button Grid.Column="1"
+                                                MinWidth="170"
+                                                Margin="5 0"
+                                                Click="BeginHotkeyCapture"
+                                                Content="{Binding DisplayGesture}" />
+                                        <Button Grid.Column="2"
+                                                Margin="5 0 0 0"
+                                                Click="ResetHotkey"
+                                                Content="Default" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="Subtext"
+                                   Foreground="{DynamicResource HighLightColor}"
+                                   IsVisible="{Binding HasHotkeyStatusMessage}"
+                                   Text="{Binding HotkeyStatusMessage}" />
                     </StackPanel>
                 </Border>
 
