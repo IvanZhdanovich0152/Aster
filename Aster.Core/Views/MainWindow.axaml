@@ -64,7 +64,14 @@
                                Classes="FileInfo"
                                FontSize="15"
                                FontWeight="Regular"
+                               IsVisible="{Binding !IsRenaming}"
                                Text="{Binding Name}" />
+                    <TextBox Canvas.Top="4"
+                             Width="{Binding $parent[Canvas].Bounds.Width}"
+                             Classes="InputBox InlineNameEditor"
+                             IsVisible="{Binding IsRenaming}"
+                             LostFocus="InlineNameEditorLostFocus"
+                             Text="{Binding RenameText}" />
                 </Canvas>
 
                 <TextBlock Grid.Column="2" Classes="FileInfo" Text="{Binding LastModified}" />
@@ -97,7 +104,14 @@
                                Classes="FileInfo"
                                FontSize="15"
                                FontWeight="Regular"
+                               IsVisible="{Binding !IsRenaming}"
                                Text="{Binding Name}" />
+                    <TextBox Canvas.Top="4"
+                             Width="{Binding $parent[Canvas].Bounds.Width}"
+                             Classes="InputBox InlineNameEditor"
+                             IsVisible="{Binding IsRenaming}"
+                             LostFocus="InlineNameEditorLostFocus"
+                             Text="{Binding RenameText}" />
                 </Canvas>
 
                 <TextBlock Grid.Column="2" Classes="FileInfo" Text="{Binding LastModified}" />
@@ -132,8 +146,15 @@
                                                 Width="{Binding $parent[Canvas].Bounds.Width}"
                                                 Classes="SearchEntryName"
                                                 HighlightBrush="{DynamicResource HighLightColor}"
+                                                IsVisible="{Binding !IsRenaming}"
                                                 Query="{Binding #FileDisplay.((vm:MainWindowViewModel)DataContext).CurrentQuery}"
                                                 Text="{Binding Name}" />
+                    <TextBox Canvas.Top="4"
+                             Width="{Binding $parent[Canvas].Bounds.Width}"
+                             Classes="InputBox InlineNameEditor"
+                             IsVisible="{Binding IsRenaming}"
+                             LostFocus="InlineNameEditorLostFocus"
+                             Text="{Binding RenameText}" />
                 </Canvas>
 
                 <Canvas Grid.Column="2">
@@ -159,7 +180,11 @@
                            Source="{Binding Icon}" />
                 </Grid>
 
-                <TextBlock Classes="IconViewInfo" Text="{Binding Name}" />
+                <TextBlock Classes="IconViewInfo" IsVisible="{Binding !IsRenaming}" Text="{Binding Name}" />
+                <TextBox Classes="InputBox InlineNameEditor"
+                         IsVisible="{Binding IsRenaming}"
+                         LostFocus="InlineNameEditorLostFocus"
+                         Text="{Binding RenameText}" />
             </StackPanel>
         </DataTemplate>
 
@@ -472,7 +497,8 @@
 
                 <GridSplitter Grid.Column="1" Classes="GridSplitter" />
 
-                <ScrollViewer Grid.Column="2"
+                <ScrollViewer x:Name="FileContentScrollViewer"
+                              Grid.Column="2"
                               HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Disabled">
                 <Grid RowDefinitions="Auto Auto * Auto Auto">

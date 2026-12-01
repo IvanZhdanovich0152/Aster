@@ -1,11 +1,11 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.Templates;
@@ -75,7 +75,10 @@ public partial class MainWindow : Window
         base.OnDataContextChanged(e);
 
         if (DataContext is MainWindowViewModel vm)
+        {
             vm.PropertyChanged += OnViewModelPropertyChanged;
+            vm.RenameEntryRequested += OnRenameEntryRequested;
+        }
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -88,11 +91,14 @@ public partial class MainWindow : Window
             case nameof(MainWindowViewModel.Searching) when _viewModel.Searching:
                 FileDisplay.ItemTemplate = _searchViewTemplate;
                 FileDisplay.ItemsPanel = _listViewPanel;
+                FileContentScrollViewer.HorizontalScrollBarVisibility =
+                    ScrollBarVisibility.Auto;
                 break;
 
             case nameof(MainWindowViewModel.Searching):
                 FileDisplay.ItemTemplate = _previousTemplate;
                 FileDisplay.ItemsPanel = _previousPanel;
+                SetHorizontalScrolling(_previousTemplate != _iconViewTemplate);
                 SearchBox.Text = string.Empty;
                 break;
 
@@ -230,21 +236,97 @@ public partial class MainWindow : Window
 
     private void OnRenameClicked(object sender, RoutedEventArgs e)
     {
-        if (
-            _viewModel is null
-            || _viewModel.SelectedFiles.Count == 0
-            || FileDisplay.SelectedItems is not IList list
-            || list.Count == 0
-            || list[^1] is not FileSystemEntryViewModel entry
-        )
+        if (_viewModel is null)
             return;
 
+        if (
+            sender is Control { DataContext: FileSystemEntryViewModel contextEntry }
+            && !_viewModel.SelectedFiles.Contains(contextEntry)
+        )
+        {
+            _viewModel.SelectedFiles.Clear();
+            _viewModel.SelectedFiles.Add(contextEntry);
+        }
+
+        if (_viewModel.SelectedFiles.Count == 1)
+        {
+            BeginInlineRename(_viewModel.SelectedFiles[0]);
+            return;
+        }
+
+        if (_viewModel.SelectedFiles.Count < 2)
+            return;
+
+        FileSystemEntryViewModel entry = _viewModel.SelectedFiles[^1];
         NewNameBar.IsVisible = true;
         NameInputBox.Focus();
         NameInputBox.Text = entry.Name;
-
         NameInputBox.SelectionStart = 0;
         NameInputBox.SelectionEnd = entry.FileSystemEntry.NameWoExtension.Length;
+    }
+
+    private void OnRenameEntryRequested(FileSystemEntryViewModel entry) =>
+        FocusInlineNameEditor(entry);
+
+    private void BeginInlineRename(FileSystemEntryViewModel entry)
+    {
+        entry.BeginRename();
+        FocusInlineNameEditor(entry);
+    }
+
+    private void FocusInlineNameEditor(FileSystemEntryViewModel entry)
+    {
+        FileDisplay.ScrollIntoView(entry);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (!entry.IsRenaming)
+                    return;
+
+                TextBox? editor = FileDisplay
+                    .GetVisualDescendants()
+                    .OfType<TextBox>()
+                    .FirstOrDefault(textBox =>
+                        ReferenceEquals(textBox.DataContext, entry)
+                        && textBox.Classes.Contains("InlineNameEditor")
+                    );
+                if (editor is null)
+                    return;
+
+                editor.Focus();
+                editor.SelectionStart = 0;
+                editor.SelectionEnd = Math.Min(
+                    entry.FileSystemEntry.NameWoExtension.Length,
+                    editor.Text?.Length ?? 0
+                );
+            },
+            DispatcherPriority.Loaded
+        );
+    }
+
+    private void InlineNameEditorLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (
+            sender is not TextBox editor
+            || editor.DataContext is not FileSystemEntryViewModel entry
+        )
+            return;
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!entry.IsRenaming)
+                return;
+
+            for (
+                Visual? current = FocusManager?.GetFocusedElement() as Visual;
+                current is not null;
+                current = current.GetVisualParent()
+            )
+                if (ReferenceEquals(current, editor))
+                    return;
+
+            entry.IsRenaming = false;
+        });
     }
 
     private void InputBarLostFocus(object sender, RoutedEventArgs e) =>
@@ -279,6 +361,7 @@ public partial class MainWindow : Window
     {
         FileDisplay.ItemsPanel = _previousPanel = _listViewPanel;
         FileDisplay.ItemTemplate = _previousTemplate = _listViewTemplate;
+        SetHorizontalScrolling(true);
         AsterSettings.DisplayMode = DisplayMode.ListView;
     }
     
@@ -286,8 +369,14 @@ public partial class MainWindow : Window
     {
         FileDisplay.ItemsPanel = _previousPanel = _iconViewPanel;
         FileDisplay.ItemTemplate = _previousTemplate = _iconViewTemplate;
+        SetHorizontalScrolling(false);
         AsterSettings.DisplayMode = DisplayMode.IconView;
     }
+
+    private void SetHorizontalScrolling(bool enabled) =>
+        FileContentScrollViewer.HorizontalScrollBarVisibility = enabled
+            ? ScrollBarVisibility.Auto
+            : ScrollBarVisibility.Disabled;
 
     private void OpenSettings(object sender, RoutedEventArgs e)
     {
@@ -325,6 +414,25 @@ public partial class MainWindow : Window
 
     private void TunnelKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Source is TextBox editor && editor.Classes.Contains("InlineNameEditor"))
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                CommitInlineName(editor);
+            }
+            else if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                if (editor.DataContext is FileSystemEntryViewModel entry)
+                {
+                    entry.IsRenaming = false;
+                    FocusSink.Focus();
+                }
+            }
+            return;
+        }
+
         switch (e)
         {
             case { Key: Key.Enter }:
@@ -351,6 +459,29 @@ public partial class MainWindow : Window
             FileDisplay.ContainerFromIndex(0)?.Focus();
         }
         e.Handled = true;
+    }
+
+    private void CommitInlineName(TextBox editor)
+    {
+        if (
+            _viewModel is null
+            || editor.DataContext is not FileSystemEntryViewModel entry
+            || !entry.IsRenaming
+        )
+            return;
+
+        string newName = (editor.Text ?? string.Empty).Trim();
+        entry.IsRenaming = false;
+        FocusSink.Focus();
+        if (
+            string.IsNullOrWhiteSpace(newName)
+            || string.Equals(newName, entry.Name, StringComparison.Ordinal)
+        )
+            return;
+
+        _viewModel.SelectedFiles.Clear();
+        _viewModel.SelectedFiles.Add(entry);
+        ExecuteCommand(_viewModel.RenameCommand, newName);
     }
 
     private void OnCtrlFPressed(KeyEventArgs e)

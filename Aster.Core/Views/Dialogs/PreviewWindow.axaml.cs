@@ -103,8 +103,6 @@ public partial class PreviewWindow : Window
         }
     }
 
-    private void ClosePreview(object? sender, RoutedEventArgs e) => Close();
-
     private async void CopyText(object? sender, RoutedEventArgs e)
     {
         if (Clipboard is null || _copyText is null)

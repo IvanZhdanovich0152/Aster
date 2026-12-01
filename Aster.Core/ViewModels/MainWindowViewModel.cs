@@ -84,6 +84,8 @@ public sealed partial class MainWindowViewModel : ReactiveObject, IDisposable
 
     public ObservableCollection<FileSystemEntryViewModel> SelectedFiles { get; } = new();
 
+    public event Action<FileSystemEntryViewModel>? RenameEntryRequested;
+
     public ObservableCollection<SideBarEntryViewModel> QuickAccess { get; } = new();
 
     public ObservableCollection<SideBarEntryViewModel> SpecialFolders { get; } = [];

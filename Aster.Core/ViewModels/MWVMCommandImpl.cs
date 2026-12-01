@@ -695,7 +695,7 @@ public sealed partial class MainWindowViewModel
             await WaitForHardReloadAsync();
             _undoRedoHistory.AddNewNode(op);
             if (FileEntries.FirstOrDefault(e => e.Name == newFileName) is { } entry)
-                SelectedFiles.Add(entry);
+                RequestInlineRename(entry);
         }
 
         ShowIfError(result);
@@ -728,10 +728,18 @@ public sealed partial class MainWindowViewModel
             await WaitForHardReloadAsync();
             _undoRedoHistory.AddNewNode(op);
             if (FileEntries.FirstOrDefault(e => e.Name == newDirName) is { } entry)
-                SelectedFiles.Add(entry);
+                RequestInlineRename(entry);
         }
 
         ShowIfError(result);
+    }
+
+    private void RequestInlineRename(FileSystemEntryViewModel entry)
+    {
+        SelectedFiles.Clear();
+        SelectedFiles.Add(entry);
+        entry.BeginRename();
+        RenameEntryRequested?.Invoke(entry);
     }
 
     private async Task AddToArchiveAsync()
