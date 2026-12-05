@@ -46,7 +46,7 @@ public class LocalPathTools : IPathTools
         }
         catch
         {
-            // GetFullPath может упать, если что дальше без него
+            // GetFullPath может упасть, если что дальше без него
         }
 
         StringBuilder sb = new(path.Length);
